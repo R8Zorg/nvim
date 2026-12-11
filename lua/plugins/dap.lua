@@ -38,11 +38,11 @@ return {
 				"debugpy",
 			},
 		})
-		dap.adapters.coreclr = {
-			type = "executable",
-			command = "/usr/bin/netcoredbg",
-			args = { "--interpreter=vscode" },
-		}
+    dap.adapters.coreclr = {
+        type = "executable",
+        command = vim.fn.exepath("netcoredbg"),
+        args = { "--interpreter=vscode" },
+    }
 		dap.configurations.cs = {
 			{
 				type = "coreclr",

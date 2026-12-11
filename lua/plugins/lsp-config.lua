@@ -150,20 +150,33 @@ return {
 			end,
 		})
 
-		vim.lsp.config.pylsp = {
-			settings = {
-				pylsp = {
-					plugins = {
-						pycodestyle = {
-							ignore = { "E203" },
-							maxLineLength = 88,
-						},
-						autopep8 = { enabled = false },
-						yapf = { enabled = false },
-					},
-				},
-			},
-		}
+    vim.lsp.config.pylsp = {
+        settings = {
+            pylsp = {
+                plugins = {
+                    pycodestyle = {
+                        ignore = { "E203" },
+                        maxLineLength = 88,
+                    },
+
+                    autopep8 = { enabled = false },
+                    yapf = { enabled = false },
+
+                    ruff = {
+                        enabled = true,
+                        formatEnabled = true,
+                        extendSelect = { "I" },
+                        unfixable = { "F401" },
+                    },
+
+                    pylsp_mypy = {
+                        enabled = true,
+                        live_mode = true,
+                    },
+                },
+            },
+        },
+    }
 		vim.lsp.enable("pylsp")
 
 		vim.lsp.enable("cssls")
