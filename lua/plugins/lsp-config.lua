@@ -97,59 +97,85 @@ return {
 				end
 			end,
 		})
-		require("mason").setup()
-		require("mason-lspconfig").setup({
-			automatic_enable = false,
-			-- Install these LSPs automatically
-			ensure_installed = {
-				"pylsp",
-				"bashls",
-				"cssls",
-				"html",
-				"gradle_ls",
-				-- "groovyls",
-				"lua_ls",
-				"jdtls",
-				"jsonls",
-				"lemminx",
-				"marksman",
-				"quick_lint_js",
-				"yamlls",
-			},
-		})
 
-		require("mason-tool-installer").setup({
-			-- Install these linters, formatters, debuggers automatically
-			ensure_installed = {
-				"java-debug-adapter",
-				"java-test",
-				"stylua",
-			},
-		})
+    local platform = require("core.platform")
+    local lsp_capabilities = require("cmp_nvim_lsp").default_capabilities()
 
-		-- There is an issue with mason-tools-installer running with VeryLazy, since it triggers on VimEnter which has already occurred prior to this plugin loading so we need to call install explicitly
-		-- https://github.com/WhoIsSethDaniel/mason-tool-installer.nvim/issues/39
-		vim.api.nvim_command("MasonToolsInstall")
+    -- Общие capabilities для всех LSP-серверов
+    vim.lsp.config("*", {
+        capabilities = lsp_capabilities,
+    })
 
-		-- local lspconfig = require("lspconfig")
-		-- local lspconfig = vim.lsp.config
-		local lsp_capabilities = require("cmp_nvim_lsp").default_capabilities()
-		local lsp_attach = function(client, bufnr)
-			-- Create your keybindings here...
-		end
+    -- LSP-серверы, которыми управляет Mason на Arch Linux
+    local masolocal mason_servers = {
+      "pylsp",
+      "bashls",
+      "cssls",
+      "html",
+      "gradle_ls",
+      "jdtls",
+      "lua_ls",
+      "jsonls",
+      "lemminx",
+      "marksman",
+      "quick_lint_js",
+      "yamlls",
+    }
 
-		require("mason-lspconfig").setup({
-			function(server_name)
-				if server_name == "jdtls" then
-					return
-				end
-				lspconfig[server_name].setup({
-					on_attach = lsp_attach,
-					capabilities = lsp_capabilities,
-				})
-			end,
-		})
+    local enabled_servers = {
+      "pylsp",
+      "bashls",
+      "cssls",
+      "html",
+      "gradle_ls",
+      "lua_ls",
+      "jsonls",
+      "lemminx",
+      "marksman",
+      "quick_lint_js",
+      "yamlls",
+    }
 
+    if not platform.is_nixos then
+        -- Arch Linux: устанавливаем серверы через Mason
+        require("mason").setup()
+
+        require("mason-lspconfig").setup({
+            ensure_installed = mason_servers,
+            automatic_enable = false,
+        })
+
+        require("mason-tool-installer").setup({
+            ensure_installed = {
+                "java-debug-adapter",
+                "java-test",
+                "stylua",
+            },
+        })
+
+        -- Mason Tools Installer не всегда запускается автоматически
+        vim.api.nvim_command("MasonToolsInstall")
+
+        -- Включаем серверы вручную
+        vim.lsp.enable(enabled_servers)
+    else
+        -- NixOS: серверы устанавливаются через Home Manager
+        -- Пока включаем только lua_ls, поскольку он уже есть в dependencies.nix
+        vim.lsp.enable({
+          "pylsp",
+          "bashls",
+          "cssls",
+          "html",
+          "lua_ls",
+          "jsonls",
+          "lemminx",
+          "marksman",
+          "quick_lint_js",
+          "yamlls",
+        })
+    end
+
+    -- Настройки Python LSP
     vim.lsp.config.pylsp = {
         settings = {
             pylsp = {
@@ -177,9 +203,6 @@ return {
             },
         },
     }
-		vim.lsp.enable("pylsp")
-
-		vim.lsp.enable("cssls")
 		-- Globally configure all LSP floating preview popups (like hover, signature help, etc)
 		local open_floating_preview = vim.lsp.util.open_floating_preview
 		function vim.lsp.util.open_floating_preview(contents, syntax, opts, ...)

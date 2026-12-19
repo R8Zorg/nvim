@@ -1,10 +1,31 @@
 
 -- JDTLS (Java LSP) configuration
 local home = vim.env.HOME -- Get the home directory
-
 local jdtls = require("jdtls")
 local project_name = vim.fn.fnamemodify(vim.fn.getcwd(), ":p:h:t")
 local workspace_dir = home .. "/jdtls-workspace/" .. project_name
+
+local platform = require("core.platform")
+local bundles = {}
+
+local function glob_jars(pattern)
+  return vim.fn.glob(pattern, 1, 1)
+end
+
+local function add_java_test_bundles(server_dir)
+  local excluded = {
+    ["com.microsoft.java.test.runner-jar-with-dependencies.jar"] = true,
+    ["jacocoagent.jar"] = true,
+  }
+
+  for _, jar in ipairs(glob_jars(server_dir .. "/*.jar")) do
+    local filename = vim.fn.fnamemodify(jar, ":t")
+
+    if not excluded[filename] then
+      table.insert(bundles, jar)
+    end
+  end
+end
 
 local system_os = ""
 
@@ -20,39 +41,85 @@ else
   system_os = "linux"
 end
 
--- Needed for debugging
-local bundles = {
-  vim.fn.glob(home .. "/.local/share/nvim/mason/share/java-debug-adapter/com.microsoft.java.debug.plugin.jar"),
-}
+local java_home = vim.env.JAVA_HOME
 
--- Needed for running/debugging unit tests
-vim.list_extend(bundles, vim.split(vim.fn.glob(home .. "/.local/share/nvim/mason/share/java-test/*.jar", 1), "\n"))
+if not java_home or java_home == "" then
+  java_home = "/usr/lib/jvm/java-21-openjdk"
+end
 
--- See `:help vim.lsp.start_client` for an overview of the supported `config` options.
-local config = {
-  -- The command that starts the language server
-  -- See: https://github.com/eclipse/eclipse.jdt.ls#running-from-the-command-line
-  cmd = {
+local jdtls_cmd
+
+if platform.is_nixos then
+  local executable = vim.env.JDTLS_EXECUTABLE
+
+  assert(
+    executable and vim.fn.executable(executable) == 1,
+    "JDTLS_EXECUTABLE is missing or not executable: " .. vim.inspect(executable)
+  )
+
+  jdtls_cmd = {
+    executable,
+  }
+
+  -- Передаём JVM-аргументы, включая Lombok
+  for arg in string.gmatch(vim.env.JDTLS_JVM_ARGS or "", "%S+") do
+    table.insert(jdtls_cmd, "--jvm-arg=" .. arg)
+  end
+
+  vim.list_extend(jdtls_cmd, {
+    "-data",
+    workspace_dir,
+  })
+else
+  -- Arch Linux: используем Mason
+  local mason = home .. "/.local/share/nvim/mason"
+
+  jdtls_cmd = {
     "java",
     "-Declipse.application=org.eclipse.jdt.ls.core.id1",
     "-Dosgi.bundles.defaultStartLevel=4",
     "-Declipse.product=org.eclipse.jdt.ls.core.product",
     "-Dlog.protocol=true",
     "-Dlog.level=ALL",
-    "-javaagent:" .. home .. "/.local/share/nvim/mason/share/jdtls/lombok.jar",
+    "-javaagent:" .. mason .. "/share/jdtls/lombok.jar",
     "-Xmx4g",
     "--add-modules=ALL-SYSTEM",
     "--add-opens", "java.base/java.util=ALL-UNNAMED",
     "--add-opens", "java.base/java.lang=ALL-UNNAMED",
-
-    -- Eclipse jdtls location
     "-jar",
-    home .. "/.local/share/nvim/mason/share/jdtls/plugins/org.eclipse.equinox.launcher.jar",
+    mason .. "/share/jdtls/plugins/org.eclipse.equinox.launcher.jar",
     "-configuration",
-    home .. "/.local/share/nvim/mason/packages/jdtls/config_" .. system_os,
+    mason .. "/packages/jdtls/config_" .. system_os,
     "-data",
     workspace_dir,
-  },
+  }
+end
+
+if platform.is_nixos then
+  -- NixOS
+  vim.list_extend(
+    bundles,
+    glob_jars(vim.env.JDTLS_DEBUG_SERVER .. "/com.microsoft.java.debug.plugin-*.jar")
+  )
+
+  add_java_test_bundles(vim.env.JDTLS_TEST_SERVER)
+else
+  -- Arch Linux / Mason
+  local mason = home .. "/.local/share/nvim/mason"
+
+  vim.list_extend(
+    bundles,
+    glob_jars(mason .. "/share/java-debug-adapter/com.microsoft.java.debug.plugin*.jar")
+  )
+
+  add_java_test_bundles(mason .. "/share/java-test")
+end
+
+-- See `:help vim.lsp.start_client` for an overview of the supported `config` options.
+local config = {
+  -- The command that starts the language server
+  -- See: https://github.com/eclipse/eclipse.jdt.ls#running-from-the-command-line
+  cmd = jdtls_cmd,
 
   -- This is the default if not provided, you can remove it. Or adjust as needed.
   -- One dedicated LSP server & client will be started per unique root_dir
@@ -63,7 +130,7 @@ local config = {
   settings = {
     java = {
       -- TODO Replace this with the absolute path to your main java version (JDTLS requires JDK 21 or higher)
-      home = "/usr/lib/jvm/java-21-openjdk/",
+      home = java_home,
       eclipse = {
         downloadSources = true,
       },
@@ -74,7 +141,7 @@ local config = {
         runtimes = {
           {
             name = "JavaSE-21",
-            path = "/usr/lib/jvm/java-21-openjdk",
+            path = java_home,
           },
         },
       },
