@@ -22,7 +22,7 @@ return {
               -- Path to custom coreclr DAP adapter
               -- When set, this fully overrides `engine`; easy-dotnet-server uses this binary as-is.
               -- When nil, easy-dotnet-server falls back to its own bundled debugger selected by `engine`.
-              bin_path = nil,
+              bin_path = vim.fn.exepath("netcoredbg"),
               -- Which bundled debugger to use when `bin_path` is nil.
               --   "netcoredbg" (default) — Samsung netcoredbg
               --   "dncdbg"               — viewizard/dncdbg (a fork of netcoredbg with a richer set of features)
