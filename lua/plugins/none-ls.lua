@@ -41,6 +41,7 @@ return {
 				extra_args = { "--profile=django" },
 				filetypes = { "htmldjango" },
 			}),
+            null_ls.builtins.formatting.nixfmt,
 		}
 
 		local augroup = vim.api.nvim_create_augroup("LspFormatting", {})
